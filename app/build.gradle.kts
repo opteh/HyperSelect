@@ -51,7 +51,7 @@ android {
 }
 
 dependencies {
-    compileOnly(libs.libxposed.api)
+    compileOnly(libs.xposed.api)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.cardview)
