@@ -103,7 +103,10 @@ class MainHook : XposedModule() {
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
-        if (param.packageName == "com.android.intentresolver") {
+        if (param.packageName == "android") {
+            // MIUI share sheet: com.android.internal.app.MiuiChooserActivity in android:ui
+            hookIntentResolver(param.classLoader, "com.android.internal.app")
+        } else if (param.packageName == "com.android.intentresolver") {
             hookIntentResolver(param.classLoader)
         }
     }
@@ -1057,10 +1060,10 @@ class MainHook : XposedModule() {
             result
         }
 
-    private fun hookIntentResolver(classLoader: ClassLoader) {
+    private fun hookIntentResolver(classLoader: ClassLoader, pkg: String = "com.android.intentresolver") {
         // 1. Hook ResolverListAdapter.processSortedList
         runCatching {
-            val adapterClass = Class.forName("com.android.intentresolver.ResolverListAdapter", false, classLoader)
+            val adapterClass = Class.forName("$pkg.ResolverListAdapter", false, classLoader)
             // HyperOS 4 上该方法是 processSortedList(List) 单参，AOSP 旧版是 processSortedList(List, boolean)。
             // 两种签名都挂，否则显示层拿不到本次弹窗的 action，排序/收纳规则会被整段跳过。
             val pslMethod = adapterClass.declaredMethods.firstOrNull {
@@ -1129,8 +1132,8 @@ class MainHook : XposedModule() {
         }
 
         // 3. Hook ChooserListAdapter$2.onPostExecute(Object)
-        runCatching {
-            val taskClass = Class.forName("com.android.intentresolver.ChooserListAdapter\$2", false, classLoader)
+        (1..6).forEach { n -> runCatching {
+            val taskClass = Class.forName("$pkg.ChooserListAdapter\$$n", false, classLoader)
             val postMethod = taskClass.declaredMethods.firstOrNull {
                 it.name == "onPostExecute" && it.parameterTypes.size == 1
             }
@@ -1146,15 +1149,13 @@ class MainHook : XposedModule() {
                     }
                     chain.proceed()
                 }
-                log(Log.INFO, TAG, "Successfully hooked ChooserListAdapter\$2.onPostExecute")
+                log(Log.INFO, TAG, "Successfully hooked $pkg.ChooserListAdapter\$$n.onPostExecute")
             }
-        }.onFailure {
-            log(Log.WARN, TAG, "Failed to hook ChooserListAdapter\$2:\n${Log.getStackTraceString(it)}")
-        }
+        } }
 
         // 4. Hook ResolverListController.sort(List) fallback
         runCatching {
-            val controllerClass = Class.forName("com.android.intentresolver.ResolverListController", false, classLoader)
+            val controllerClass = Class.forName("$pkg.ResolverListController", false, classLoader)
             val sortMethod = controllerClass.declaredMethods.firstOrNull {
                 it.name == "sort" && it.parameterTypes.size == 1 && List::class.java.isAssignableFrom(it.parameterTypes[0])
             }
@@ -1440,7 +1441,9 @@ class MainHook : XposedModule() {
         sourceTag: String
     ) {
         if (targets.isEmpty()) return
-        val config = readResolverRules(context) ?: return
+        val config = readResolverRules(context)
+        log(Log.INFO, TAG, "apply [$sourceTag]: targets=${targets.size}, rules=${config != null}, hidden=${config?.shareBlacklist?.size}, order=${config?.shareCustomOrder?.size}")
+        if (config == null) return
 
         // MIUI 网格的 onPostExecute 钩子拿不到 Intent，只能依赖 processSortedList / sort 写入的全局缓存。
         // 缓存缺失或仍是上一次弹窗的值时，VIEW 会被当成 SEND，打开方式规则串到分享规则上。
