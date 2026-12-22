@@ -1,46 +1,62 @@
-# HyperSelect
+# HyperSelect для HyperOS 1.0 и LSPosed 1.10.2
 
-简体中文 | [English](README_en.md)
+Форк [Yilink1/HyperSelect](https://github.com/Yilink1/HyperSelect), переведённый с libxposed API 102 на старый Xposed API и доработанный под меню «Поделиться» HyperOS 1.0. Vector не нужен.
 
-面向 HyperOS 的定制模块，支持调整文本选择菜单、系统分享、打开方式、快捷入口与控制中心磁贴
+**[Скачать APK (v1.3.1-legacy3)](https://github.com/opteh/HyperSelect/releases/tag/v1.3.1-legacy3)** · [описание оригинала](README.upstream.md)
 
----
+## На чём проверено
 
-## 特性
+| Параметр | Значение |
+|---|---|
+| Устройство | Redmi Note 14 Pro (24116RACCG, `obsidian`) |
+| SoC | MediaTek MT6789, arm64-v8a |
+| Android | 14 (SDK 34) |
+| HyperOS | OS1.0.7.0.UOFMIXM |
+| Патч безопасности | 2025-04-01 |
+| Ядро | 5.10.209-android12-9-00019-g4ea09a298bb4-ab12292661 |
+| Root | Magisk 29.0 (29000) |
+| Фреймворк | zygisk-LSPosed 1.10.2 |
 
-- **隐藏 AI 入口**：屏蔽选中文本时首位的「AI 写作」、「问小爱」
-- **文本选择菜单**：支持自定义排序，隐藏无用选项
-- **系统分享**：常用应用置顶与排序，隐藏多余分享目标，可选隐藏「小米互传」
-- **打开方式**：常用打开方式置顶与排序，收纳冷门选项
-- **快捷入口**：收纳长按应用图标时的菜单项，包括推广位与卸载挽留项
-- **磁贴管理**：搜索应用磁贴，添加至控制中心，备份和恢复布局
+## Что проверено (22.12.2026)
 
+- Сортировка меню выделения текста: работает.
+- Сортировка меню «Поделиться» для файлов (`MiuiChooserActivity`): работает.
+- Скрытие приложений в меню «Поделиться», «Открыть с помощью», плитки и остальные функции оригинала: отдельно не проверялись.
+- Другие устройства и прошивки не проверялись.
 
----
+## Установка
 
-## 效果预览
+1. Если стоит другая сборка HyperSelect, экспортируй настройки и удали её (подпись отличается).
+2. Установи APK.
+3. В LSPosed включи модуль и отметь «Системный фреймворк» (`system`), «IntentResolver» (`com.android.intentresolver`) и «Система Android» (`android`). Последний пункт виден при показе системных приложений.
+4. Перезагрузи телефон и настрой порядок в HyperSelect.
 
-<p align="center">
-  <img src="docs/preview_text_select.png" width="480" alt="文本选择对比" />
-</p>
+Если телефон уйдёт в бутлуп, при загрузке зажми «громкость вниз»: Magisk отключит модули.
 
-<p align="center">
-  <img src="docs/preview_menu_sort.png" width="560" alt="菜单排序" />
-</p>
+## Что изменено
 
-<p align="center">
-  <img src="docs/preview_share.png" width="380" alt="分享置顶" />
-</p>
+- `Compat.kt`: прослойка, повторяющая нужную часть libxposed поверх `XposedBridge`.
+- `LegacyEntry.kt`: точка входа для LSPosed; метаданные модуля переписаны под старый формат.
+- `MainHook.kt`: хуки списка добавлены для `com.android.internal.app.*`.
 
----
+## Особенности HyperOS 1.0
 
-## 运行环境
+- `cmd package resolve-activity` показывает `com.android.intentresolver`, но меню файлов на деле открывает `android/com.android.internal.app.MiuiChooserActivity`.
+- Это меню работает в процессе `android:ui`. LSPosed передаёт для него `packageName=system`, поэтому процесс определяется по `/proc/self/cmdline`.
+- Строки `Failed to hook ...` для классов других версий HyperOS в логе ожидаемы.
 
-- **系统**：Xiaomi HyperOS
-- **框架**：LSPosed（基于 LibXposed API 102）
-- **作用域**：系统框架、IntentResolver
----
+## Диагностика
 
-## 开源协议
+```sh
+grep -rhE 'HyperSelect: (entry|loaded|apply|Failed)' /data/adb/lspd/log/ | tail -30
+```
 
-[GNU General Public License v3.0](LICENSE)
+`loaded in android:ui` означает, что модуль попал в процесс меню; `apply [...] rules=true` означает, что правила применяются.
+
+## Сборка
+
+GitHub Actions (`.github/workflows/build.yml`): тег `v*` собирает APK и создаёт релиз. Ключ подписи, если не задан в секретах, каждый раз новый.
+
+## Лицензия
+
+GPL-3.0, как у оригинала. Автор оригинального модуля: [Yilink1](https://github.com/Yilink1).
