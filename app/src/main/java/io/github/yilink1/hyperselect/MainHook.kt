@@ -1434,7 +1434,23 @@ class MainHook : XposedModule() {
         return RuleConfig.fromJson(json)
     }
 
+    /** Applies the user rules, then keeps HyperSelect itself first and never hidden. */
     private fun sortTargetsList(
+        context: Context?,
+        actionHint: String?,
+        targets: MutableList<Any>,
+        sourceTag: String
+    ) {
+        val own = targets.filter { extractTargetInfo(it)?.second == "io.github.yilink1.hyperselect" }
+        targets.removeAll(own)
+        try {
+            applyUserRules(context, actionHint, targets, sourceTag)
+        } finally {
+            targets.addAll(0, own)
+        }
+    }
+
+    private fun applyUserRules(
         context: Context?,
         actionHint: String?,
         targets: MutableList<Any>,
