@@ -1447,6 +1447,8 @@ class MainHook : XposedModule() {
             applyUserRules(context, actionHint, targets, sourceTag)
         } finally {
             targets.addAll(0, own)
+            val top = targets.take(6).map { extractTargetInfo(it)?.second ?: it.javaClass.simpleName }
+            log(Log.INFO, TAG, "pin [$sourceTag]: own=${own.size}, top=$top")
         }
     }
 

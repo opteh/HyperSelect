@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.StrictMode
 import android.provider.OpenableColumns
 import android.text.TextUtils
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -39,6 +40,7 @@ class MyChooserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         source = intent
+        dump("in", source)
         mode = if (source.action == Intent.ACTION_VIEW) "view" else "send"
         val uris = uris()
         if (uris.any { it.authority?.startsWith(packageName) == true }) {
@@ -84,6 +86,22 @@ class MyChooserActivity : Activity() {
         })
         setContentView(root)
         reload()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun dump(label: String, i: Intent) {
+        val extras = runCatching {
+            i.extras?.keySet()?.joinToString { k ->
+                val v = i.extras?.get(k)
+                "$k(${v?.javaClass?.simpleName})=${v.toString().take(200)}"
+            }
+        }.getOrElse { "unreadable: $it" }
+        Log.i(
+            "HSChooser",
+            "$label action=${i.action} type=${i.type} data=${i.data} flags=0x${Integer.toHexString(i.flags)} " +
+                "cmp=${i.component?.flattenToShortString()} clip=${i.clipData} caller=$callingPackage " +
+                "referrer=$referrer extras=[$extras]"
+        )
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -217,6 +235,7 @@ class MyChooserActivity : Activity() {
             if (uris().any { it.scheme == "content" }) addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (callingActivity != null) addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
         }
+        dump("out", out)
         // File managers such as X-plore pass file:// links; forward them unchanged.
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         runCatching { startActivity(out) }
